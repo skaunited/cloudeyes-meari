@@ -5,6 +5,8 @@ component that talks to the camera; the app only talks to the relay.
 
 | Document | For |
 |---|---|
+| [docs/LANCER-LE-RELAIS.md](docs/LANCER-LE-RELAIS.md) | whoever hosts the relay: start it, pair an iPhone, every common situation (in French) |
+| [docs/CAPACITES.md](docs/CAPACITES.md) | the product owner and the designer: what the relay can do, function by function |
 | [docs/INTEGRATION-iOS.md](docs/INTEGRATION-iOS.md) | the iOS team: every web service, when and why to call it |
 | [docs/openapi.yaml](docs/openapi.yaml) | the exact contract (Swagger / OpenAPI 3.1) |
 | [docs/vecteurs-de-test.json](docs/vecteurs-de-test.json) | test vectors for the clip decryption |
