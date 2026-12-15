@@ -1,0 +1,31 @@
+name: Relay
+
+# One run per change: a pull request, or what lands on main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Simulated camera, no .env: the tests need no secret.
+      RELAY_BACKEND: fake
+      RELAY_ENV_FILE: none
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install requirements
+        run: pip install -r requirements.txt -r relay/requirements.txt
+
+      - name: Test
+        run: python -m pytest tests_relay

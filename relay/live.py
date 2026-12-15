@@ -43,6 +43,7 @@ HLS_CONTENT_TYPES = {
 MAX_SESSION_AGE_S = 30 * 60
 TS_QUEUE_CHUNKS = 512
 PIPE_QUEUE_CHUNKS = 4096
+PIPE_RESTARTS = 3  # a writer that gives up is started again this many times at most
 SCRATCH_PREFIX = "eyesedge-live-"
 
 
@@ -110,6 +111,7 @@ class FfmpegPipe:
         self._reader: threading.Thread | None = None
         self._lock = threading.Lock()
         self._closed = False
+        self._restarts = 0
         self._output = bytearray()
         self.overflowed = False
 
@@ -125,6 +127,16 @@ class FfmpegPipe:
         if self._closed:
             return
         with self._lock:
+            if self._gave_up():
+                # ffmpeg refuses a stream whose sound has not arrived yet, and nothing
+                # else would ever write the playlist: start again on what comes next.
+                self._restarts += 1
+                try:
+                    self._queue.put_nowait(None)  # lets the old writer thread end
+                except queue.Full:
+                    pass
+                self._queue = queue.Queue(maxsize=PIPE_QUEUE_CHUNKS)
+                self._thread = None
             if self._thread is None:  # started on the first byte: the codec is known by then
                 self._process = subprocess.Popen(  # noqa: S603 - fixed arguments, no shell
                     self._args_factory(),
@@ -133,7 +145,9 @@ class FfmpegPipe:
                     stdout=subprocess.PIPE if self._capture_limit else subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
-                self._thread = threading.Thread(target=self._write_loop, daemon=True)
+                self._thread = threading.Thread(
+                    target=self._write_loop, args=(self._process, self._queue), daemon=True
+                )
                 self._thread.start()
                 if self._capture_limit:
                     self._reader = threading.Thread(target=self._read_loop, daemon=True)
@@ -143,12 +157,20 @@ class FfmpegPipe:
         except queue.Full:
             pass  # ffmpeg is stalled: drop rather than hold the camera thread
 
-    def _write_loop(self) -> None:
+    def _gave_up(self) -> bool:
+        """A live writer (nothing captured) that ended by itself, with restarts left."""
         process = self._process
-        assert process is not None and process.stdin is not None
+        return (
+            self._thread is not None and process is not None and not self._capture_limit
+            and self._restarts < PIPE_RESTARTS and process.poll() is not None
+        )
+
+    @staticmethod
+    def _write_loop(process: subprocess.Popen, chunks: queue.Queue[bytes | None]) -> None:
+        assert process.stdin is not None
         try:
             while True:
-                chunk = self._queue.get()
+                chunk = chunks.get()
                 if chunk is None:
                     break
                 process.stdin.write(chunk)
