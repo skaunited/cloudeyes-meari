@@ -2,6 +2,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Relay](https://github.com/skaunited/cloudeyes-meari/actions/workflows/relay.yml/badge.svg?branch=relay)](https://github.com/skaunited/cloudeyes-meari/actions/workflows/relay.yml)
 
 A Home Assistant custom integration for battery-powered Wi-Fi cameras built on
 the Meari cloud platform.
