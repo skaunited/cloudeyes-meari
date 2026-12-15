@@ -1,6 +1,10 @@
 name: Relay
 
-on: [push, pull_request]
+# One run per change: a pull request, or what lands on main.
+on:
+  pull_request:
+  push:
+    branches: [main]
 
 jobs:
   test:

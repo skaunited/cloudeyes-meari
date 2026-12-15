@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import time
+from pathlib import Path
 from typing import Any, get_args
 
 import pytest
@@ -12,6 +13,7 @@ import relay.recorder as recorder_module
 from conftest import Phone, new_phone, wait_until
 from relay import schemas
 from relay.events import build_push_payload
+from relay.live import FfmpegPipe
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
@@ -323,3 +325,19 @@ def test_a_cloud_stream_is_never_kept_open(tmp_path: Any) -> None:
             relay.store.set_camera_added(row["id"], True)
         relay._keep_warm()
         assert relay.hubs.held() == [] and client.get("/v1/health").status_code == 200
+
+
+def test_a_live_writer_that_gives_up_at_the_start_is_started_again(tmp_path: Path) -> None:
+    starts: list[int] = []
+
+    def args() -> list[str]:
+        starts.append(1)
+        # ffmpeg ends like this on a stream whose sound has not arrived yet
+        return ["sh", "-c", "exit 234"] if len(starts) == 1 else ["sh", "-c", "cat > out"]
+
+    pipe = FfmpegPipe(args, cwd=tmp_path)
+    pipe.feed(b"lost")
+    assert wait_until(lambda: pipe.process is not None and pipe.process.poll() is not None, 5)
+    pipe.feed(b"kept")
+    assert pipe.finish(5) == 0
+    assert (tmp_path / "out").read_bytes() == b"kept" and len(starts) == 2
