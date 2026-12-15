@@ -3,6 +3,10 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+> Ce dépôt contient aussi le **relais EyesEdge**, le serveur placé entre
+> l'application iOS et la caméra. Pour le lancer et suivre ses scénarios :
+> [relay/docs/LANCER-LE-RELAIS.md](relay/docs/LANCER-LE-RELAIS.md).
+
 Une intégration personnalisée Home Assistant pour les caméras Wi-Fi sur
 batterie basées sur la plateforme cloud Meari.
 
@@ -406,6 +410,7 @@ Chaque couche est documentée en détail dans [docs/](docs/).
 | [docs/streaming.md](docs/streaming.md) | Contributeurs | Schémas de démarrage en direct, récupération après source inactive, diffusion MPEG-TS. |
 | [docs/motion-events.md](docs/motion-events.md) | Contributeurs | Topics MQTT Meari, formes des charges utiles, API de notification de repli. |
 | [docs/diagnosis.md](docs/diagnosis.md) | Contributeurs | Usage de `debug.py`, signaux de log, comment trier les blocages. |
+| [relay/docs/LANCER-LE-RELAIS.md](relay/docs/LANCER-LE-RELAIS.md) | Hébergeur du relais EyesEdge | Lancer le relais, y relier un iPhone, relais réel et relais simulé, scénarios courants. |
 
 ---
 
