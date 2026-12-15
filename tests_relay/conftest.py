@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -83,6 +84,51 @@ class Phone:
         nonce = base64.b64decode(sealed["thumbnail_nonce" if thumbnail else "content_nonce"])
         aad = clip["id"].encode() + (b"|thumbnail" if thumbnail else b"|content")
         return crypto.open_blob(key, nonce, sealed_bytes, aad)
+
+
+class FfmpegTrace:
+    """What every ffmpeg of a test did. The relay discards ffmpeg's errors, so a
+    live that never starts leaves no other trace in a test report."""
+
+    def __init__(self, log: Path) -> None:
+        self.log = log
+        self.started: list[tuple[subprocess.Popen, str, Any, float]] = []
+
+    def describe(self) -> str:
+        lines = [f"{len(self.started)} ffmpeg process(es) started"]
+        for process, target, cwd, at in self.started:
+            files = sorted(f.name for f in Path(cwd).iterdir()) if cwd and Path(cwd).is_dir() else []
+            lines.append(
+                f"-> {target}: exit={process.poll()} age={time.monotonic() - at:.1f}s files={files}"
+            )
+        errors = self.log.read_text(errors="replace").strip() if self.log.exists() else ""
+        return "\n".join(lines + ["stderr:", errors or "(empty)"])
+
+
+@pytest.fixture(autouse=True)
+def ffmpeg_trace(tmp_path: Path, monkeypatch: Any) -> FfmpegTrace:
+    trace = FfmpegTrace(tmp_path / "ffmpeg-stderr.log")
+    real_popen = subprocess.Popen
+
+    def popen(args: Any, *rest: Any, **kwargs: Any) -> subprocess.Popen:
+        if kwargs.get("stderr") is not subprocess.DEVNULL:
+            return real_popen(args, *rest, **kwargs)
+        with trace.log.open("ab") as errors:
+            process = real_popen(args, *rest, **{**kwargs, "stderr": errors})
+        trace.started.append((process, str(args[-1]), kwargs.get("cwd"), time.monotonic()))
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    return trace
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: Any, call: Any) -> Any:
+    """On a failed test, add the ffmpeg trace to its report, before anything is torn down."""
+    report = (yield).get_result()
+    trace = getattr(item, "funcargs", {}).get("ffmpeg_trace")
+    if report.when == "call" and report.failed and trace is not None:
+        report.sections.append(("ffmpeg", trace.describe()))
 
 
 def make_settings(tmp_path: Path, **env: str) -> Any:
