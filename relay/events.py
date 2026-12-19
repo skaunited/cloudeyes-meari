@@ -111,6 +111,16 @@ def build_push_payload(kind: str, payload: dict[str, Any]) -> dict[str, Any] | N
     }
 
 
+def collapse_id(kind: str, payload: dict[str, Any]) -> str | None:
+    """``apns-collapse-id``: a later push for the same detection replaces the first.
+
+    Stable per detection (camera id + first detection time), 43 bytes at most: APNs allows 64.
+    """
+    if kind != "camera.detection":
+        return None
+    return f"{payload.get('camera_id', '')}:{payload.get('detected_at', '')}"
+
+
 class PushSender:
     """Sends Apple push notifications with a provider token (.p8 key)."""
 
@@ -163,6 +173,15 @@ class PushSender:
         except (OSError, ValueError) as exc:
             _LOGGER.warning("APNs key unusable: %s", type(exc).__name__)
             return
+        headers = {
+            "authorization": f"bearer {token}",
+            "apns-topic": self._bundle_id,
+            "apns-push-type": "alert",
+            "apns-priority": "10",
+        }
+        replace_id = collapse_id(kind, payload)
+        if replace_id is not None:
+            headers["apns-collapse-id"] = replace_id
         for device in self._store.devices():
             apns = str(device.get("apns_token") or "")
             if not APNS_TOKEN_RE.match(apns):
@@ -172,12 +191,7 @@ class PushSender:
                 response = await self._client.post(
                     f"https://{host}/3/device/{apns}",
                     json=body,
-                    headers={
-                        "authorization": f"bearer {token}",
-                        "apns-topic": self._bundle_id,
-                        "apns-push-type": "alert",
-                        "apns-priority": "10",
-                    },
+                    headers=headers,
                 )
             except httpx.HTTPError as exc:
                 _LOGGER.warning("APNs unreachable: %s", type(exc).__name__)

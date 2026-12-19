@@ -236,7 +236,7 @@ Par caméra. Lecture : `GET /v1/cameras/{id}/settings`. Changement :
 | Réglage | Valeurs | Effet | État |
 |---|---|---|---|
 | Détection | oui / non | Sur « non », plus aucune séquence ni notification de détection. | Vérifié |
-| Type de détection | personne, animal, tout mouvement | La caméra ne signale que ce type. Limité aux types qu'elle annonce. | Réglage vérifié ; tri réel à observer |
+| Type de détection | personne, animal, tout mouvement | La caméra ne signale que ce type. Limité aux types qu'elle annonce. Une séquence ouverte en « tout mouvement » est gardée, et prend le type précis si une alerte « personne » ou « animal » arrive pendant l'enregistrement. | Réglage vérifié ; tri réel à observer |
 | Durée des séquences | 30 secondes, 1 minute, 2 minutes | Longueur de chaque séquence enregistrée. | 30 s vérifié ; 1 et 2 minutes simulés |
 | Sirène automatique | oui / non | La caméra sonne seule à chaque détection. | Écrit |
 
