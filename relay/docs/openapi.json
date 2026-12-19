@@ -310,6 +310,7 @@
           "Devices"
         ],
         "summary": "List the paired devices",
+        "description": "In pairing order, the oldest first: what comes before this device was paired before it.",
         "operationId": "devices_v1_devices_get",
         "responses": {
           "200": {
@@ -542,7 +543,7 @@
           "Devices"
         ],
         "summary": "Unpair a device (this one or another)",
-        "description": "Its tokens die at once and its live sessions are closed. Use `me` for this device.\n\nA device may unpair itself and any device paired **after** it; an older\ndevice can only be unpaired from the relay's console. A stolen recent\ndevice therefore cannot lock the owner out. Error: `not_allowed` (403).",
+        "description": "Its tokens die at once and its live sessions are closed. Use `me` for this device.\n\nAny paired device may unpair any other, older ones included. The relay\ncannot tell whether the user was authenticated: the app asks for Face ID,\nTouch ID or the passcode before it unpairs a device paired before it.\nError: `device_not_found` (404) when the device is no longer paired.",
         "operationId": "revoke_v1_devices__target_id__delete",
         "parameters": [
           {
@@ -4677,7 +4678,7 @@
           "can_unpair": {
             "type": "boolean",
             "title": "Can Unpair",
-            "description": "True for this device and for those paired after it."
+            "description": "True when this device may unpair it: always true since any device may unpair any other."
           }
         },
         "additionalProperties": false,

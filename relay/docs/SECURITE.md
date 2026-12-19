@@ -9,7 +9,7 @@ test automatique de `tests_relay/` (186 tests, tous réussis).
 |---|---|---|
 | Quelqu'un sur le même réseau ou le même VPN, sans identifiant | appeler l'API, deviner un code, saturer le serveur | tout est fermé sans jeton ; code d'appairage de 100 bits ; limites de débit et de connexions |
 | Un site web ouvert dans un navigateur de la maison | faire appeler le relais par le navigateur | toute requête portant `Origin` est refusée ; nom d'hôte contrôlé |
-| Un appareil appairé volé | regarder, commander, évincer le propriétaire | clés liées à la Secure Enclave ; retrait immédiat ; un appareil récent ne peut pas retirer un plus ancien |
+| Un appareil appairé volé | regarder, commander, évincer le propriétaire | clés liées à la Secure Enclave ; retrait immédiat ; l'app demande Face ID, Touch ID ou le code avant de retirer un appareil plus ancien (non vérifié par le relais) |
 | Un voleur qui emporte le relais ou son disque | lire les vidéos, se faire passer pour un appareil | séquences chiffrées pour les seuls iPhone/iPad ; aucun jeton sur disque |
 | Un autre utilisateur ou programme de la machine | lire les secrets, écouter le flux | fichiers en accès privé ; aucun port local de flux ; aucun secret en argument de commande |
 | Le cloud du fabricant, ou quelqu'un qui l'imite | envoyer des alertes ou des flux piégés | analyseurs éprouvés par bombardement ; aucune image téléchargée chez le fabricant ; liste fermée de commandes |
@@ -89,7 +89,8 @@ Un vrai serveur TLS, attaqué avec des connexions brutes.
 | `ffmpeg` lit des flux venant de la caméra | une faille de `ffmpeg` serait exploitable par un flux piégé | bac à sable `systemd` ci-dessous ; mises à jour |
 | Sur un Mac de développement, les segments du direct sont sur disque quelques secondes | pas de stockage en mémoire sur macOS | sans objet sur le Raspberry Pi (Linux) |
 | Saturation par un très grand nombre de machines | un plafond par adresse ne suffit pas contre une foule | relais joignable seulement par le VPN |
-| Un appareil déverrouillé et volé garde l'accès | il est un appareil légitime | le retirer depuis un appareil plus ancien ou depuis le relais |
+| Un appareil déverrouillé et volé garde l'accès | il est un appareil légitime | le retirer depuis un autre appareil ou depuis le relais |
+| Un appareil volé dont le voleur connaît le code, ou qui contourne l'app, peut retirer le propriétaire | le relais ne peut pas vérifier l'authentification faite par l'app (choix du développeur, 2026-12-19) | le retirer depuis le relais : `python -m relay revoke <id>` ; y appairer de nouveau l'appareil du propriétaire |
 
 ### Pilotage local (ONVIF et RTSP)
 

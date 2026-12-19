@@ -329,11 +329,13 @@ dans l'ordre et s'arrête au premier échec : relire les réglages après une er
 | Retirer cet appareil | `DELETE /v1/devices/me` |
 | Retirer un autre appareil (perdu, volé) | `DELETE /v1/devices/{device_id}` |
 
-Un appareil ne peut retirer que lui-même et les appareils appairés **après**
-lui (`403 not_allowed` sinon) : un appareil récent volé ne peut pas évincer le
-propriétaire. Pour retirer un appareil plus ancien : `python -m relay revoke <id>`
-sur le relais. Dans l'écran des appareils, n'offrir « Retirer » que sur les
-lignes dont `can_unpair` est `true`.
+Tout appareil appairé peut en retirer un autre, plus ancien compris. Le relais
+ne peut pas savoir si l'utilisateur s'est authentifié : c'est **l'app** qui
+demande Face ID, Touch ID ou le code avant de retirer un appareil appairé avant
+elle. La liste est rendue dans l'ordre d'appairage : ce qui précède la ligne
+`current` est plus ancien. Dans l'écran des appareils, n'offrir « Retirer » que
+sur les lignes dont `can_unpair` est `true`. Un appareil déjà retiré répond
+`404 device_not_found`. Sans l'app : `python -m relay revoke <id>` sur le relais.
 
 Une notification ne contient ni image ni nom : seulement une clé de texte et
 des identifiants.
@@ -444,9 +446,8 @@ Toujours `{"error":"<code>"}`.
 | 401 | `authentication_required` | refaire la connexion, rejouer une fois |
 | 401 | `authentication_failed` | appareil retiré → appairage |
 | 403 | `browser_requests_refused` | retirer l'en-tête `Origin` |
-| 403 | `not_allowed` | retrait d'un appareil plus ancien : passer par le relais |
 | 403 | `clip_not_sealed_for_device` | séquence antérieure à l'appairage : lire depuis iCloud |
-| 404 | `camera_not_found`, `clip_not_found`, `live_session_not_found`, `position_not_found`, `no_snapshot`, `no_thumbnail`, `not_found` | rafraîchir la liste |
+| 404 | `device_not_found`, `camera_not_found`, `clip_not_found`, `live_session_not_found`, `position_not_found`, `no_snapshot`, `no_thumbnail`, `not_found` | rafraîchir la liste |
 | 410 | `clip_media_gone` | lire depuis iCloud |
 | 413 / 431 / 414 | `request_too_large`, `headers_too_large`, `url_too_long` | corps > 16 Ko, en-têtes > 8 Ko, adresse > 2 Ko |
 | 421 | `unknown_host` | utiliser un `host` du QR code |

@@ -71,7 +71,7 @@ passe.
 | L'utilisateur peut | Comment ça se passe | Service |
 |---|---|---|
 | Voir les appareils appairés | Pour chacun : nom, date d'appairage, dernière activité, « cet appareil », notifications actives ou non. | `GET /v1/devices` |
-| Retirer un appareil | Cet appareil, ou un appareil appairé après lui. Un appareil plus ancien se retire sur le relais, par une commande. | `DELETE /v1/devices/{id}` |
+| Retirer un appareil | Cet appareil ou n'importe quel autre. Avant de retirer un appareil plus ancien, l'application demande Face ID, Touch ID ou le code. | `DELETE /v1/devices/{id}` |
 | Activer les notifications sur cet appareil | L'application donne au relais l'adresse de notification de l'appareil. | `PUT /v1/devices/me/push` |
 | Couper les notifications sur cet appareil | Le relais oublie cette adresse. | `DELETE /v1/devices/me/push` |
 
@@ -79,8 +79,8 @@ passe.
 
 - 5 appareils au plus.
 - Le bouton « Retirer » n'apparaît que sur les lignes où le relais l'autorise.
-  La règle protège le propriétaire : un appareil récent volé ne peut pas
-  l'évincer.
+  Le relais ne vérifie pas l'authentification de l'utilisateur : c'est
+  l'application qui la demande avant de retirer un appareil plus ancien.
 - Retirer cet appareil renvoie à l'appairage.
 - Les notifications se règlent **par appareil, en tout ou rien** : pas par
   caméra, pas par type de détection.

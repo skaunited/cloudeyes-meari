@@ -89,7 +89,7 @@ class DeviceOut(Response):
     last_seen: int
     current: bool
     push_enabled: bool
-    can_unpair: bool = Field(description="True for this device and for those paired after it.")
+    can_unpair: bool = Field(description="True when this device may unpair it: always true since any device may unpair any other.")
 
 
 class DevicesOut(Response):
