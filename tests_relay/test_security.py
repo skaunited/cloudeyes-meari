@@ -501,14 +501,22 @@ def test_a_device_that_cannot_read_a_clip_cannot_erase_it(relay: Any, client: An
     assert client.delete(f"/v1/clips/{HEX}", headers=late.headers).status_code == 204  # only the index line is left
 
 
-def test_a_newer_device_cannot_unpair_an_older_one(relay: Any, client: Any, phone: Phone) -> None:
-    newer = new_phone(relay, client, "Appareil récent")  # same second as the first: order still holds
-    listed = {d["name"]: d["can_unpair"] for d in client.get("/v1/devices", headers=newer.headers).json()["devices"]}
-    assert listed == {"iPhone de test": False, "Appareil récent": True}
-    refused = client.delete(f"/v1/devices/{phone.device_id}", headers=newer.headers)
-    assert refused.status_code == 403 and refused.json() == {"error": "not_allowed"}
-    assert client.get("/v1/cameras", headers=phone.headers).status_code == 200
+def test_any_device_can_unpair_an_older_one(relay: Any, client: Any, phone: Phone) -> None:
+    newer = new_phone(relay, client, "Appareil récent")
+    listed = client.get("/v1/devices", headers=newer.headers).json()["devices"]
+    # Pairing order, even within one second: the app reads from it which devices are older.
+    assert [(d["name"], d["current"], d["can_unpair"]) for d in listed] == [
+        ("iPhone de test", False, True), ("Appareil récent", True, True)]
+    assert client.delete(f"/v1/devices/{phone.device_id}", headers=newer.headers).status_code == 204
+    assert client.get("/v1/cameras", headers=phone.headers).status_code == 401  # its tokens die at once
+    again = client.delete(f"/v1/devices/{phone.device_id}", headers=newer.headers)
+    assert again.status_code == 404 and again.json() == {"error": "device_not_found"}
+
+
+def test_a_device_can_unpair_a_newer_one(relay: Any, client: Any, phone: Phone) -> None:
+    newer = new_phone(relay, client, "Appareil récent")
     assert client.delete(f"/v1/devices/{newer.device_id}", headers=phone.headers).status_code == 204
+    assert client.get("/v1/cameras", headers=phone.headers).status_code == 200
     assert client.delete(f"/v1/devices/{HEX}", headers=phone.headers).status_code == 404
 
 

@@ -451,13 +451,12 @@ def create_app(settings: Settings, backend: CameraBackend | None = None) -> Fast
     @app.get("/v1/devices", response_model=s.DevicesOut, tags=["Devices"],
              summary="List the paired devices", responses=ERRORS)
     async def devices(device_id: str = Depends(device)) -> s.DevicesOut:
-        rows = relay.store.devices()
-        mine = next((d["seq"] for d in rows if d["id"] == device_id), 0)
+        """In pairing order, the oldest first: what comes before this device was paired before it."""
         return s.DevicesOut(devices=[
             s.DeviceOut(id=d["id"], name=d["name"], created_at=d["created_at"],
                         last_seen=d["last_seen"], current=d["id"] == device_id,
-                        push_enabled=bool(d["apns_token"]), can_unpair=d["seq"] >= mine)
-            for d in rows
+                        push_enabled=bool(d["apns_token"]), can_unpair=True)
+            for d in relay.store.devices()
         ])
 
     @app.put("/v1/devices/me/push", status_code=204, tags=["Devices"],
@@ -477,19 +476,14 @@ def create_app(settings: Settings, backend: CameraBackend | None = None) -> Fast
     async def revoke(target_id: str, request: Request, device_id: str = Depends(device)) -> Response:
         """Its tokens die at once and its live sessions are closed. Use `me` for this device.
 
-        A device may unpair itself and any device paired **after** it; an older
-        device can only be unpaired from the relay's console. A stolen recent
-        device therefore cannot lock the owner out. Error: `not_allowed` (403).
+        Any paired device may unpair any other, older ones included. The relay
+        cannot tell whether the user was authenticated: the app asks for Face ID,
+        Touch ID or the passcode before it unpairs a device paired before it.
+        Error: `device_not_found` (404) when the device is no longer paired.
         """
         target = device_id if target_id == "me" else target_id
-        victim = relay.store.device(target) if ID_RE.fullmatch(target) else None
-        if victim is None:
+        if not ID_RE.fullmatch(target) or relay.store.device(target) is None:
             raise ApiError("device_not_found", 404)
-        me = relay.store.device(device_id)
-        senior = me is not None and me["seq"] < victim["seq"]  # pairing order, not the clock
-        if target != device_id and not senior:
-            audit("device.unpair_refused", device_id, request, target=target)
-            raise ApiError("not_allowed", 403)
         if not relay.auth.revoke(target, by=device_id):
             raise ApiError("device_not_found", 404)
         await asyncio.to_thread(relay.live.stop_device, target)
