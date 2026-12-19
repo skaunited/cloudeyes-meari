@@ -341,7 +341,13 @@ des identifiants.
 La notification de détection part **dès la détection** (événement
 `camera.detection`), sans attendre la fin de l'enregistrement : la séquence
 n'existe pas encore, la notification ne porte donc pas de `clip_id`. Une seule
-notification par détection : `clip.created` n'en envoie pas.
+notification visible par détection : `clip.created` n'en envoie pas. Elle peut
+être remplacée par une plus précise : si la séquence s'ouvre en « tout
+mouvement » et qu'une alerte « personne » ou « animal » arrive pendant
+l'enregistrement (avant sa sauvegarde), `camera.detection` est publié une seconde fois avec ce type
+(même `detected_at`), et sa notification remplace la première (même
+`apns-collapse-id`). La séquence porte alors le type précis, dans `clip.created`
+comme dans la liste.
 
 ```json
 {"aps":{"alert":{"loc-key":"PUSH_DETECTION_PERSON","loc-args":["128565198"]},
@@ -365,7 +371,7 @@ requête à 35 s.
 
 | `kind` | `payload` | À faire |
 |---|---|---|
-| `camera.detection` | `camera_id`, `serial`, `type`, `detected_at` | rien à l'écran : une détection vient d'avoir lieu, sa séquence suit par `clip.created`, sauf si l'enregistrement échoue ; une détection pendant un enregistrement en cours n'est pas annoncée ; c'est l'événement qui déclenche la notification |
+| `camera.detection` | `camera_id`, `serial`, `type`, `detected_at` | rien à l'écran : une détection vient d'avoir lieu, sa séquence suit par `clip.created`, sauf si l'enregistrement échoue ; une détection pendant un enregistrement en cours n'est pas annoncée, sauf une alerte « personne » ou « animal » sur une séquence ouverte en « tout mouvement », tant qu'elle n'est pas en cours de sauvegarde : l'événement est alors publié une seule fois de plus, avec le type précis et le même `detected_at` (la séquence prend ce type) ; c'est l'événement qui déclenche la notification |
 | `clip.created` | `clip_id`, `camera_id`, `serial`, `type`, `started_at` | ajouter la ligne « Nouvelle », lancer le téléchargement |
 | `clip.delivered` | `clip_id`, `camera_id` | un autre appareil l'a mise dans iCloud |
 | `clip.deleted` | `clip_id`, `camera_id` | retirer la ligne |

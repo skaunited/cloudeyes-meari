@@ -216,7 +216,9 @@ class Recorder:
         self._clips = clips
         self._bus = bus
         self._backend = backend
-        self._active: set[str] = set()
+        # Per camera with a clip being made: its type, when it was first detected, and whether
+        # it can still be retyped (False once ``_record`` has read the type to save it).
+        self._active: dict[str, tuple[str, int, bool]] = {}
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._tasks: set[asyncio.Task[None]] = set()
@@ -245,27 +247,42 @@ class Recorder:
             return
         if not self._store.devices():
             return  # nobody could ever decrypt it: do not record at all
+        detected_at = int(time.time())
+        retype_at: int | None = None
         with self._lock:
-            if serial in self._active:
-                return  # one clip at a time per camera
-            self._active.add(serial)
+            held = self._active.get(serial)
+            if held is None:
+                self._active[serial] = (detection_type, detected_at, True)
+            else:
+                # One clip at a time per camera; but a precise alert (cloud) refines the
+                # ``any_motion`` that opened it (ONVIF), once, until the clip is being saved.
+                if held[2] and held[0] == "any_motion" and detection_type != "any_motion":
+                    self._active[serial] = (detection_type, held[1], True)
+                    retype_at = held[1]
+        if held is not None:
+            if retype_at is not None:
+                self._publish_detection(camera, detection_type, retype_at)
+            return
         # Announced now, not with the clip: the notification must not wait for the recording.
-        self._bus.publish(
-            "camera.detection",
-            {
-                "camera_id": str(camera["id"]),
-                "serial": str(camera["display_serial"] or camera["serial"]),
-                "type": detection_type,
-                "detected_at": int(time.time()),
-            },
-        )
+        self._publish_detection(camera, detection_type, detected_at)
         try:
             await asyncio.to_thread(self._record, camera, detection_type)
         except Exception:
             _LOGGER.exception("Recording failed")
         finally:
             with self._lock:
-                self._active.discard(serial)
+                self._active.pop(serial, None)
+
+    def _publish_detection(self, camera: dict[str, Any], detection_type: str, detected_at: int) -> None:
+        self._bus.publish(
+            "camera.detection",
+            {
+                "camera_id": str(camera["id"]),
+                "serial": str(camera["display_serial"] or camera["serial"]),
+                "type": detection_type,
+                "detected_at": detected_at,
+            },
+        )
 
     def _capture(self, serial: str, length: int) -> bytes:
         """Record ``length`` seconds from the camera into memory (fragmented MP4)."""
@@ -324,6 +341,11 @@ class Recorder:
              "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "6", "-f", "mjpeg", "pipe:1"],
             video, timeout=30,
         )
+        with self._lock:  # a precise alert may have refined the type while recording
+            held = self._active.get(serial)
+            if held is not None:
+                detection_type = held[0]
+                self._active[serial] = (held[0], held[1], False)  # saving: no more retyping
         devices = self._store.devices()  # read now: a device unpaired meanwhile gets no key
         if not devices:
             return
