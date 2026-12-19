@@ -281,7 +281,9 @@ class Recorder:
                 "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a:0?",
                 "-c", "copy", "-bsf:a", "aac_adtstoasc", *tag,
                 "-t", str(length), "-fs", str(MAX_CLIP_BYTES),
-                "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+                # No empty_moov: it writes the header before the first sound packet, so the
+                # AAC track has no configuration and AVFoundation plays one fragment only.
+                "-movflags", "frag_keyframe+default_base_moof",
                 "-f", "mp4", "pipe:1",
             ]
 

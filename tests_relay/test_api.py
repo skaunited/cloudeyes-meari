@@ -18,6 +18,19 @@ from relay.live import FfmpegPipe
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
 
+def audio_config_size(video: bytes) -> int:
+    """Bytes of decoder configuration the MP4 declares for its sound track.
+
+    Without it AVFoundation drops the track and plays only the first fragment (FIX-02).
+    """
+    out = recorder_module._run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+         "stream=extradata_size", "-of", "csv=p=0", "-i", "pipe:0"],
+        video, timeout=20,
+    )
+    return int(out.strip().rstrip(b",") or 0)
+
+
 def serial_of(relay: Any, camera_id: str) -> str:
     return relay.store.camera(camera_id)["serial"]
 
@@ -223,6 +236,7 @@ def test_motion_becomes_a_sealed_clip_erased_on_ack(
     assert sealed.status_code == 200 and b"ftyp" not in sealed.content[:64]
     video = phone.open_clip(clip, sealed.content)
     assert video[4:8] == b"ftyp"
+    assert audio_config_size(video) > 0
     thumb = client.get(f"/v1/clips/{clip['id']}/thumbnail", headers=h)
     assert phone.open_clip(clip, thumb.content, thumbnail=True)[:2] == b"\xff\xd8"
 
