@@ -1,10 +1,16 @@
 name: Relay
 
-# One run per change: a pull request, or what lands on main.
+# One run per change, on its pull request. It is merged only once it is up to date with main, so what lands
+# there is what was tested: the same tests are not run again after the merge.
 on:
   pull_request:
-  push:
-    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   test:
